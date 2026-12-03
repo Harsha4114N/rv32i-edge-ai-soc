@@ -2,7 +2,7 @@
 
 An end-to-end **32-bit RISC-V (`RV32I`) Edge-AI SoC** integrating a 4-stage pipelined processor, Wishbone B4 interconnect, SPI sensor master, UART transmitter, and a custom **4-lane parallel INT8 MAC + ReLU neural network accelerator** with hardware interrupt support—synthesized, placed, routed, and verified on **SkyWater 130nm (`sky130A`)** via **OpenLane 2**.
 
-![Full Die Layout](docs/01_full_die_gds_layout.png)
+![Full Die Layout](docs/01_full_die_gds_layout.jpeg)
 
 ---
 
@@ -58,4 +58,4 @@ An end-to-end **32-bit RISC-V (`RV32I`) Edge-AI SoC** integrating a 4-stage pipe
 
 | I/O Pin Ring & Core Routing | Standard-Cell Rows & Vias | Post-Route Gate-Level Signoff |
 | :---: | :---: | :---: |
-| ![I/O Pin Ring](docs/02_io_pin_ring_routing.png) | ![Standard Cell Detail](docs/03_stdcell_via_detail.png) | ![Post-Route Verification](docs/04_postroute_gls_signoff.png) |
+| ![I/O Pin Ring](docs/02_io_pin_ring_routing.jpeg) | ![Standard Cell Detail](docs/03_stdcell_via_detail.jpeg) | ![Post-Route Verification](docs/04_postroute_gls_signoff.jpeg) |
