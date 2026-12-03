@@ -5,7 +5,7 @@ current_design rv32_soc_top
 ###############################################################################
 # Timing Constraints
 ###############################################################################
-create_clock -name clk -period 30.0000 [get_ports {clk}]
+create_clock -name clk -period 28.0000 [get_ports {clk}]
 set_clock_transition 0.1500 [get_clocks {clk}]
 set_clock_uncertainty 0.2500 clk
 set_propagated_clock [get_clocks {clk}]
