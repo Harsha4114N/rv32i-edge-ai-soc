@@ -40,3 +40,13 @@ During `reg_ch0` register-consistency verification, `cvc5` uncovered a subtle mu
 | **Typical Setup WNS (`tt_025C_1v80` @ `24.0 ns`)** | **`+8.748 ns`** ($F_{\max} = \mathbf{65.57\text{ MHz}}$) | **PASS** |
 | **Fast Hold WNS (`ff_n40C_1v95`)** | **`+0.100 ns`** | **PASS** |
 | **Slow-Slow Core $F_{\max}$ (`ss_100C_1v60`)** | **`40.47 MHz`** (`24.71 ns` min internal period) | Characterized |
+
+## Visual Verification & Physical Layout Gallery
+
+| `sky130A` Routed GDSII Layout (`0.582 mm²`, `61,701` cells) | `riscv-formal` + `cvc5` Verification Matrix (`42 / 42 PASS`) |
+| :---: | :---: |
+| ![Full-Chip GDSII Layout](docs/rv32_soc_top_gds.png) | ![Formal Verification Matrix](docs/05_formal_verification_matrix.jpeg.jpeg) |
+
+| I/O Pin Ring & Power Grid Routing | Standard-Cell & Via Detail (`sky130_fd_sc_hd`) |
+| :---: | :---: |
+| ![I/O Pin Ring Routing](docs/02_io_pin_ring_routing.jpeg) | ![Standard-Cell Via Detail](docs/03_stdcell_via_detail.jpeg) |
