@@ -92,7 +92,7 @@ module rv32_core_wb (
     reg ex_csr, ex_mret, ex_hlt, ex_u1, ex_u2, ex_ill, ex_intr;
     reg [1:0] ex_wbs; reg [3:0] ex_aop;
     wire [31:0] csr_wv; wire [31:0] csr_b = (ex_is_csr && ex_ca == id_ca) ? csr_wv : csr_raw;
-    assign load_use_stall = if_id_valid && !id_hlt && !halted && id_ex_valid &&
+    assign load_use_stall = if_id_valid && !id_hlt && !halted && !trp_any && id_ex_valid &&
         (ex_wbs == 2'b01) && (ex_wa != 0) &&
         ((id_u1 && ex_wa == id_rs1) || (id_u2 && ex_wa == id_rs2));
 
@@ -221,7 +221,7 @@ module rv32_core_wb (
 
 `ifdef RISCV_FORMAL
     wire [31:0] xpcw = trp_any ? {mtvec[31:2], 2'b00} :
-                       ex_is_mret ? mepc : ex_pc_redirect ? ex_redirect_target : pc4;
+                       ex_is_mret ? mepc : ex_pc_redirect ? ex_redirect_target : (ex_pc + 32'd4);
     reg mv, mt, mh, mi;
     reg [31:0] mins, mpcr, mpcw, mr1d, mr2d, mmadr, mmwd;
     reg [4:0] mr1a, mr2a, mrda; reg [3:0] mrm, mwm;
