@@ -1,67 +1,42 @@
-# RV32I Edge-AI System-on-Chip (SkyWater 130nm RTL-to-GDSII)
+# RV32I Edge-AI SoC — Formally Verified RTL-to-GDSII (`sky130A`)
 
-An end-to-end **32-bit RISC-V (`RV32I`) Edge-AI SoC** integrating a 4-stage pipelined processor, Wishbone B4 interconnect, SPI sensor master, UART transmitter, and a custom **2-stage pipelined 8-lane parallel INT8 NPU (`ai_mac_accel` v2.0)** with hardware interrupt support—synthesized, placed, routed, and verified on **SkyWater 130nm (`sky130A`)** via **OpenLane 2**.
-
-![Full Die Layout](docs/01_full_die_gds_layout.jpeg)
+A 5-stage pipelined **RISC-V (`RV32I`) Edge-AI System-on-Chip** implemented in Verilog, formally verified end-to-end with **`riscv-formal` + `cvc5` (42/42 checks passing)**, and hardened to a DRC/LVS/Antenna-clean GDSII layout on **SkyWater 130 nm (`sky130A`)** using **OpenLane 2 (`v2.3.10`)**.
 
 ---
 
-## System Architecture (`v2.0` 2-Stage Pipelined 8-Lane NPU)
+## Architecture Overview
 
-```text
-                       +-------------------------------------------+
-                       |         rv32_core_wb (RV32I Core)         |
-                       |  4-Stage Pipeline + Forwarding + M-CSRs   |
-                       +---------------------+---------------------+
-                                             | Wishbone B4 Master
-                       +---------------------v---------------------+
-                       |           wb_interconnect (1x5)           |
-                       +--+--------+---------+---------+--------+--+
-                          |        |         |         |        |
-             +------------+   +----+---+  +--+----+  +-+-----+  +---------------+
-             v                v        v  v       v  v       v                  v
-      +-------------+  +-----------+  +------------+  +-------------+  +-----------------+
-      |  rv32_dmem  |  | uart_tx   |  | spi_master |  |   Timer /   |  |  ai_mac_accel   |
-      | (Data RAM)  |  |  (8N1)    |  |  (Mode 0)  |  | IRQ Ctrl   |  | Even/Odd Banks  |
-      +-------------+  +-----+-----+  +------+-----+  +-------------+  | Stage 1: 8xMUL  |
-                             |               |                         | Stage 2: Tree + |
-                             v               v                         |  Bias/Shift/ReLU|
-                          uart_tx     sclk/mosi/miso/cs_n              +--------+--------+
-                                                                                |
-                                                                       ai_irq (mcause 0x10)
-```
+* **CPU Core (`rv32_core_wb.v`):** 5-stage in-order pipeline (`IF` $\rightarrow$ `ID` $\rightarrow$ `EX` $\rightarrow$ `MEM` $\rightarrow$ `WB`) with `EX`/`MEM`/`WB` data forwarding, load-use hazard interlocking, multi-cycle Wishbone stall operand preservation, and a Machine-mode CSR & trap controller (`mstatus`, `mie`, `mtvec`, `mepc`, `mcause`, `mip`, `MRET`, external/timer/AI interrupts).
+* **On-Chip Interconnect (`wb_interconnect.v`):** Wishbone B4 peripheral bus connecting instruction/data memories and memory-mapped accelerators.
+* **Edge-AI Hardware Accelerator (`ai_mac_accel.v`):** Memory-mapped INT8 Multiply-Accumulate (MAC) + ReLU inference engine with hardware completion IRQ.
+* **Peripherals:** Hardware SPI Master (`rv32_spi_master.v`), UART Transmitter (`rv32_uart_tx.v`), Instruction ROM (`rv32_imem.v`), and Data RAM (`rv32_dmem.v`).
 
 ---
 
-## Architectural Evolution & Silicon PPA Benchmark (`v1.0` vs. `v2.0`)
+## Multi-Layer Verification Scorecard
 
-| Metric | `v1.0.0` (4-Lane Combinational) | `v2.0.0` (2-Stage Pipelined 8-Lane) | Delta / Scaling |
-| :--- | :---: | :---: | :---: |
-| **Process Technology** | SkyWater 130nm (`sky130A`) | SkyWater 130nm (`sky130A`) | `sky130_fd_sc_hd` |
-| **Parallel Compute Lanes** | `4` INT8 MACs / cycle | **`8` INT8 MACs / cycle** | **`2.0×` vector width** |
-| **NPU Pipeline Stages** | 1-stage combinational | **2-stage registered (`prod_reg[0..7]`)** | Multiplier/adder isolation |
-| **Die Area** | `485,794 µm²` (`0.486 mm²`) | **`555,838 µm²` (`0.556 mm²`)** | `+14.4%` (`746 µm × 746 µm`) |
-| **Core Area & Utilization** | `462,631 µm²` (`59.67%`) | **`531,485 µm²` (`58.43%`)** | `54,968` standard cells |
-| **Total Routed Wirelength** | `831,879 µm` (`0.832 m`) | **`932,824 µm` (`0.933 m`)** | `li1` through `met5` |
-| **Typical Timing (`tt_025C_1v80`)** | `30.0 ns` (`33.33 MHz`, `0.00 ns` WNS) | **`28.0 ns` (`35.71 MHz`, `0.00 ns` WNS)** | `+7.1%` typical $F_{\max}$ |
-| **Peak NPU Throughput** | `133.3 MMAC/s` | **`285.7 MMAC/s`** | **`2.14×` compute throughput** |
-| **Compute Density** | `274.4 MMAC/s/mm²` | **`514.0 MMAC/s/mm²`** | **`1.87×` area efficiency** |
-| **Signoff (DRC / LVS / Antenna)** | DRC ✅ \| LVS ✅ \| 1 Antenna | **DRC ✅ \| LVS ✅ \| Antenna ✅ (`0` nets)** | **100% clean signoff** |
-| **Post-Route Gate-Level Sim** | Passed (`815 cycles`) | **Passed (`815 cycles`)** | Verified on `54,968`-cell netlist |
+| Verification Layer | Toolchain / Artifact | Result | Coverage & Findings |
+| :--- | :--- | :--- | :--- |
+| **Formal Bounded Model Checking** | `riscv-formal` + SymbiYosys + `cvc5` | **42 / 42 PASS** | Proved all 37 `RV32I` instructions (`insn_*`), program counter monotonicity (`pc_fwd`, `pc_bwd`), retirement uniqueness (`unique`), causality (`causal`), and architectural register consistency (`reg_ch0` via `(* anyconst *)` symbolic tracking). |
+| **Cycle-Accurate RTL Simulation** | Icarus Verilog (`tb_rv32_ai_soc.v`) | **PASS (831 cyc)** | Verified SPI sensor capture (`0xA5` $\rightarrow$ `0x14`), dual INT8 MAC+ReLU interrupts (`16` vs `133`), and UART telemetry (`AI:1`). |
+| **Post-Route Gate-Level Sim** | `final/nl/rv32_soc_top.nl.v` + `sky130_fd_sc_hd` | **PASS (831 cyc)** | Zero X-propagation and cycle-exact functional equivalence against post-PnR standard-cell netlist. |
+
+### Pipeline Hazard Caught & Proven via Formal BMC
+During `reg_ch0` register-consistency verification, `cvc5` uncovered a subtle multi-cycle bus stall hazard: when an instruction in `EX` stalled on a Wishbone transaction (`wb_wait_stall`) on the exact cycle an older instruction retired from `WB`, the single-cycle `wb_rwe` pulse deasserted before `EX` resumed—leaving `ex_r1d`/`ex_r2d` with pre-writeback operands. Latching forwarded `wb_d` directly into `ex_r1d`/`ex_r2d` during `wb_wait_stall` resolved the hazard across all 42 formal proofs.
 
 ---
 
-## Hardware-Software Edge-AI Execution Flow
+## Physical Design & Signoff (`sky130A` — `RUN_2026-12-08_03-45-36`)
 
-1. **Sensor Acquisition (`SPI Master @ 0x1000_0010`):** Firmware transmits command `0xA5` over Mode-0 SPI and captures live INT8 sensor sample `0x14` (`+20`).
-2. **Pipelined 8-Lane Inference (`ai_mac_accel @ 0x2000_0000`):** The RISC-V core packs 8-element INT8 activation and weight vectors into dual even/odd scratchpad banks and triggers `CTRL.GO`. Stage 1 executes 8 parallel signed `8×8` multiplications per cycle; Stage 2 sums products via a balanced binary adder tree, applies bias + right-shift quantization + ReLU, and asserts `ai_irq`.
-3. **Interrupt-Driven Wakeup (`mtvec = 0x180`):** Upon completion, `ai_mac_accel` traps the core (`mcause = 0x8000_0010`) to read Class 0 (`16`) and Class 1 (`133`) inference scores.
-4. **Telemetry Output (`UART TX @ 0x1000_0000`):** Argmax classification selects Class 1 (`133 > 16`) and serializes `"AI:1\n"` over 8N1 UART.
-
----
-
-## Physical Design & Verification Gallery
-
-| I/O Pin Ring & Core Routing | Standard-Cell Rows & Vias | Post-Route Gate-Level Signoff |
-| :---: | :---: | :---: |
-| ![I/O Pin Ring](docs/02_io_pin_ring_routing.jpeg) | ![Standard Cell Detail](docs/03_stdcell_via_detail.jpeg) | ![Post-Route Verification](docs/04_postroute_gls_signoff.jpeg) |
+| Metric | Signoff Value | Status |
+| :--- | :--- | :--- |
+| **PDK / Standard Cell Library** | `sky130A` / `sky130_fd_sc_hd` | — |
+| **Standard Cell Count** | `61,701` cells | — |
+| **Die Area** | `582,011 µm²` (`0.582 mm²`) | — |
+| **Total Routed Wirelength** | `955,740 µm` | — |
+| **Magic & KLayout DRC** | `0` violations | **PASS** |
+| **Netgen LVS** | `0` mismatches | **PASS** |
+| **Antenna Rule Check** | `0` net / `0` pin violations | **PASS** |
+| **Typical Setup WNS (`tt_025C_1v80` @ `24.0 ns`)** | **`+8.748 ns`** ($F_{\max} = \mathbf{65.57\text{ MHz}}$) | **PASS** |
+| **Fast Hold WNS (`ff_n40C_1v95`)** | **`+0.100 ns`** | **PASS** |
+| **Slow-Slow Core $F_{\max}$ (`ss_100C_1v60`)** | **`40.47 MHz`** (`24.71 ns` min internal period) | Characterized |
