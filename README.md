@@ -45,7 +45,7 @@ During `reg_ch0` register-consistency verification, `cvc5` uncovered a subtle mu
 
 | `sky130A` Routed GDSII Layout (`0.582 mm²`, `61,701` cells) | `riscv-formal` + `cvc5` Verification Matrix (`42 / 42 PASS`) |
 | :---: | :---: |
-| ![Full-Chip GDSII Layout](docs/rv32_soc_top_gds.png) | ![Formal Verification Matrix](docs/05_formal_verification_matrix.jpeg.jpeg) |
+| ![Full-Chip GDSII Layout](docs/rv32_soc_top_gds.png) | ![Formal Verification Matrix](docs/05_formal_verification_matrix.jpeg) |
 
 | I/O Pin Ring & Power Grid Routing | Standard-Cell & Via Detail (`sky130_fd_sc_hd`) |
 | :---: | :---: |
